@@ -243,7 +243,7 @@ const words6=i=>{
  let p=pack6(i),base=[p[5],...p[6].split(';')]
  return [...new Map([...base.map(s=>s.split('=')),...bonus10(i),...additions11[i]].map(a=>[tokenKey(a[0]),a])).values()]
 }
-function rows6(a,hw=false){return a.map(i=>{let p=pack6(i),n=steps6(i);return btn(icon(i).replace(missions[i][0].split(' ')[0],p[1].split(' ')[0])+`<span class=grow><strong>${1+i%50}. ${p[1].slice(p[1].indexOf(' ')+1)}</strong><small>${hw?p[7]:diagrams8[i][0]}</small><small>≈ 30 мин · ${all11(i).length} слов и фраз · ${count11(i)}/24</small></span><b>${hw?(stat6(i)&128?'✓':'›'):n==8?'✅':n+'/8'}</b>`,`open6(${i},${hw?7:-1})`,'item')}).join('')}
+function rows6(a,hw=false){const progress=progress13();return a.map(i=>{let p=pack6(i),n=steps6(i);return btn(icon(i).replace(missions[i][0].split(' ')[0],p[1].split(' ')[0])+`<span class=grow><strong>${1+i%50}. ${p[1].slice(p[1].indexOf(' ')+1)}</strong><small>${hw?p[7]:diagrams8[i][0]}</small><small>≈ 30 мин · Слова и фразы · ${progress.lesson(i)}</small></span><b>${hw?(stat6(i)&128?'✓':'›'):n==8?'✅':n+'/8'}</b>`,`open6(${i},${hw?7:-1})`,'item')}).join('')}
 const meter6=()=>`<div class=between><b>${level()} · Полные уроки</b><b>${list6()} / 50</b></div>${bar(sum(ids().map(steps6)),400)}${prog11()}`
 function hub6(){
  const i=ids().includes(S.last7)&&!ready6(S.last7)?S.last7:ids().find(j=>!ready6(j))??ids()[0],p=pack6(i)
@@ -573,14 +573,27 @@ DK.toc.forEach((book,b)=>book.forEach(([,title,,e,r],z)=>{
 function all11(i){return [...new Map([...plan11[i].map(n=>ranked[n].slice(0,2)),...words6(i)].map(t=>[key10(t[0]),t])).values()]}
 function mask11(i){return S.vocab11?.[i]||0}
 function count11(i){return mask11(i).toString(2).split('1').length-1}
-function prog11(){
- let done=sum(range(250).map(count11)),known=ranked.filter(([w])=>S.cards[tokenKey(w)]?.stage>=4).length
- return `<div class=info><b>Слова курса · ${done} / 6 000</b>${bar(done,6000)}<small>Проверено на уровне ${level()} · ${sum(ids().map(count11))} / 1 200<br>Закреплено в повторениях · ${known} / 6 000</small></div>`
+const fmt13=n=>String(n).replace(/(\d)(?=(\d{3})+$)/g,'$1 ')
+const course13=range(250).map(i=>({core:plan11[i].map(n=>key10(ranked[n][0])),topic:words6(i).map(([e])=>key10(e))}))
+const levels13=levels.map((_,n)=>[...owners11.keys()].filter(w=>Math.floor(owners11.get(w)/50)===n))
+function progress13(){
+ const checked=new Set()
+ course13.forEach(({core,topic},i)=>{
+  let bits=mask11(i)
+  core.forEach((key,j)=>{if(bits&(1<<j))checked.add(key)})
+  if(stat6(i)&2)for(const key of topic)checked.add(key)
+ })
+ const ratio=keys=>fmt13(keys.filter(k=>checked.has(k)).length)+' / '+fmt13(keys.length)
+ return {checked,level:n=>ratio(levels13[n]),lesson:i=>ratio([...new Set([...course13[i].core,...course13[i].topic])])}
+}
+function prog11(p=progress13()){
+ const total=bank10.length,done=p.checked.size,known=bank10.filter(([w])=>S.cards[tokenKey(w)]?.stage>=4).length
+ return `<div class=info><b>Слова и фразы курса · ${fmt13(done)} / ${fmt13(total)}</b>${bar(done,total)}<small>Проверено на уровне ${level()} · ${p.level(S.level)}<br>Закреплено в повторениях · ${fmt13(known)} / ${fmt13(total)}</small><details><summary>Как считается прогресс</summary>В курсе ${fmt13(ranked.length)} частотных слов и ${fmt13(extra10.length)} дополнительных слов и выражений. Частотные слова засчитываются после верного ответа, лексика ситуации — после завершения шага «Слова». Повторы учитываются один раз, на основном уровне слова. Закрепление отслеживается отдельно.</details></div>`
 }
 function jump11(i){S.level=Math.floor(i/50);page=1;open6(i,1)}
-function locate11(i){return btn(esc(label11(i))+' · '+count11(i)+'/24','jump11('+i+')','item')}
+function locate11(i,p=progress13()){return btn(esc(label11(i))+' · '+p.lesson(i),'jump11('+i+')','item')}
 function grid11(){
- return prog11()+'<h2>Слова по урокам</h2>'+levels.map((l,n)=>'<details '+(S.level===n?'open':'')+'><summary>'+l+' · '+sum(range(50).map(j=>count11(n*50+j)))+' / 1 200</summary>'+range(50).map(j=>locate11(n*50+j)).join('')+'</details>').join('')
+ const p=progress13();return prog11(p)+'<h2>Слова по урокам</h2>'+levels.map((l,n)=>'<details '+(S.level===n?'open':'')+'><summary>'+l+' · '+p.level(n)+'</summary>'+range(50).map(j=>locate11(n*50+j,p)).join('')+'</details>').join('')
 }
 function sample11(i,e){
  let parts=[pack6(i)[2],pack6(i)[3],pack6(i)[4],pack6(i)[10],boosts10[i][3].replace('~',boosts10[i][2][0])].join(';').split(/;|(?<=[.!?]) +/)
@@ -588,7 +601,7 @@ function sample11(i,e){
 }
 function deck11(i){
  let j=plan11[i].findIndex((_,n)=>!(mask11(i)&1<<n))
- return '<div class=info><b>24 слова урока · '+count11(i)+' / 24</b>'+bar(count11(i),24)+(j<0?'✓ Все четыре части пройдены.':`<p>Запомни шесть слов, затем проверь себя. Правильный ответ добавляет слово в повторение.</p>`)+range(4).map(n=>{
+ return '<div class=info><b>Частотные слова · '+count11(i)+' / 24</b>'+bar(count11(i),24)+(j<0?'✓ Все четыре части пройдены.':`<p>Запомни шесть слов, затем проверь себя. Правильный ответ добавляет слово в повторение.</p>`)+range(4).map(n=>{
  let a=plan11[i].slice(n*6,n*6+6),c=countBits11(i,n)
  return '<details '+(j>=0&&Math.floor(j/6)===n?'open':'')+'><summary>Часть '+(n+1)+' · '+c+' / 6</summary>'+a.map((v,q)=>{
  let [e,r,g]=ranked[v],s=sample11(i,e)
